@@ -1,0 +1,12 @@
+# Menghubungkan Grafana ke Prometheus secara otomatis saat start
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus.monitoring.svc.cluster.local:9090
+    isDefault: true
+    jsonData:
+      httpMethod: POST
+      timeInterval: 15s        # sama dengan scrape_interval di prometheus.yml

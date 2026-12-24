@@ -1,0 +1,8 @@
+# Memuat semua dashboard dari folder berikut
+apiVersion: 1
+providers:
+  - name: todo
+    type: file
+    allowUiUpdates: false      # perubahan dilakukan di file, bukan di tampilan
+    options:
+      path: /etc/grafana/dashboards

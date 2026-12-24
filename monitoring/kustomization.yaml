@@ -1,0 +1,25 @@
+# Memasang Prometheus, Grafana, dan kube-state-metrics:
+#   kubectl apply -k monitoring
+#
+# Nama ConfigMap diberi akhiran dari isinya, jadi setiap konfigurasi berubah,
+# Pod yang memakainya otomatis dibuat ulang.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - kube-state-metrics.yaml
+  - prometheus.yaml
+  - grafana.yaml
+configMapGenerator:
+  - name: prometheus-config
+    namespace: monitoring
+    files: [prometheus.yml]
+  - name: grafana-datasource
+    namespace: monitoring
+    files: [datasource.yaml=grafana/datasource.yaml]
+  - name: grafana-dashboard-provider
+    namespace: monitoring
+    files: [provider.yaml=grafana/dashboard-provider.yaml]
+  - name: grafana-dashboard
+    namespace: monitoring
+    files: [grafana/todo-app.json]

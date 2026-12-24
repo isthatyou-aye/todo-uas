@@ -6,7 +6,7 @@ Proyek UAS mata kuliah Pengembangan dan Operasi, pengembangan dari proyek UTS. A
 |---|---|
 | **Kelompok** | KDA: Kelvin Kurniawan (241112232), Devin Owen Sanusi (241111093), Anggara Adelee (241112271) |
 | **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.1.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.1.0` |
-| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube), GitHub Actions |
+| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube), GitHub Actions, Prometheus 3.17, Grafana 12.4 |
 
 Perbedaan utama dengan versi UTS: tugas yang tadinya disimpan di file `tasks.json` sekarang disimpan di MySQL. API tidak lagi menyimpan apa pun di memori atau disk, sehingga bisa dijalankan lebih dari satu sekaligus.
 
@@ -69,6 +69,7 @@ docker compose down -v            # HATI-HATI: volume dan semua data ikut terhap
 | `DB_PASSWORD` | api, db | *(wajib)* | **SECRET** |
 | `DB_ROOT_PASSWORD` | db | *(wajib)* | **SECRET** |
 | `ADMIN_TOKEN` | api | *(kosong)* | **SECRET** untuk endpoint hapus semua |
+| `GRAFANA_PASSWORD` | Grafana | *(wajib di Kubernetes)* | **SECRET** untuk login Grafana |
 
 Secret hanya ada di file `.env`, yang tidak ikut ke Git maupun ke image. Compose menolak berjalan kalau password belum diisi.
 
@@ -292,7 +293,58 @@ docker exec todo-api wget -qO- http://127.0.0.1:3000/metrics
 
 ---
 
-## 8. Tes otomatis dan mode development
+## 8. Monitoring dengan Prometheus dan Grafana
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\k8s-secret.ps1      # sekalian membuat Secret Grafana
+kubectl apply -k monitoring
+kubectl get pods -n monitoring                                       # tunggu sampai semuanya 1/1
+```
+
+| Alamat | Isi |
+|---|---|
+| http://localhost:30090 | Prometheus. Menu *Status, Target health* menampilkan sumber metrik |
+| http://localhost:30300/d/todo-app | Grafana, dashboard "Todo App". Username `admin`, password dari `GRAFANA_PASSWORD` di `.env` |
+
+```
+ Pod todo-api /metrics ──────┐
+ kube-state-metrics ─────────┼──► Prometheus ──► Grafana ──► dashboard "Todo App"
+ kubelet (cAdvisor) ─────────┘    tiap 15 detik   PromQL
+```
+
+| Sumber | Yang didapat |
+|---|---|
+| `/metrics` di setiap Pod api | Request, status, waktu respons, koneksi database |
+| kube-state-metrics | Pod siap atau belum, jumlah Pod dari HPA, CPU request |
+| cAdvisor di kubelet | CPU dan memori setiap container |
+
+Pod api ditemukan otomatis lewat Kubernetes, jadi Pod baru dari HPA langsung ikut dipantau.
+
+### Query PromQL yang dipakai
+
+| Pertanyaan | Query |
+|---|---|
+| Berapa Pod api yang siap? | `count(kube_pod_status_ready{namespace="todo",condition="true",pod=~"todo-api-.*"} == 1)` |
+| Berapa request per detik? | `sum(rate(http_request_duration_seconds_count{job="todo-api"}[1m]))` |
+| Berapa persen yang error? | `100 * (sum(rate(http_request_duration_seconds_count{job="todo-api",status=~"5.."}[1m])) or vector(0)) / clamp_min(sum(rate(http_request_duration_seconds_count{job="todo-api"}[1m])) or vector(0), 0.001)` |
+| Seberapa cepat jawabannya (p95)? | `histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{job="todo-api"}[1m])))` |
+| Berapa CPU tiap Pod (inti)? | `sum by (pod) (rate(container_cpu_usage_seconds_total{namespace="todo",container!="",pod=~"todo-.*"}[1m]))` |
+
+### Membaca dashboard
+
+| Yang terlihat | Artinya |
+|---|---|
+| CPU api melewati garis 60%, jumlah Pod naik | Beban tinggi dan HPA bekerja |
+| Waktu respons naik, padahal jumlah Pod sudah 6 | Kapasitas maksimal tercapai |
+| Status Pod merah sebentar lalu hijau | Pod baru dibuat dan menunggu readiness probe |
+| Database "Terputus", semua Pod api merah | MySQL mati. Request berhenti di Nginx sebagai 502, sehingga tidak tercatat di panel Error rate |
+| Dua versi di panel Versi aplikasi | Rolling update sedang berjalan |
+
+Konfigurasinya seluruhnya ada di folder `monitoring/`: data source dan dashboard dibaca dari file, bukan diatur manual lewat tampilan.
+
+---
+
+## 9. Tes otomatis dan mode development
 
 Membutuhkan Node.js 22 atau lebih baru. MySQL untuk tes terpisah total dari aplikasi utama dan disimpan di memori (tmpfs).
 
@@ -308,7 +360,7 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 9. Endpoint API
+## 10. Endpoint API
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
@@ -324,7 +376,7 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 10. Struktur folder
+## 11. Struktur folder
 
 ```
 ├── .github/workflows/    pipeline CI/CD
@@ -338,22 +390,29 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 ├── web/                  service web: Containerfile, konfigurasi Nginx, halaman
 ├── db/                   skrip yang dijalankan di dalam container MySQL
 ├── k8s/                  manifest Kubernetes
-├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1, cek-akses.ps1, deploy.ps1
+├── monitoring/           Prometheus, Grafana (termasuk dashboard), kube-state-metrics
+├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1, cek-akses.ps1, deploy.ps1, cek-rahasia.ps1
 └── docs/                 contoh data
 ```
 
 ---
 
-## 11. Keamanan
+## 12. Keamanan
 
 - Container api (uid 1000) dan web (uid 101) berjalan sebagai non-root; kode aplikasi hanya bisa dibaca.
 - Hanya web yang dibuka ke luar. Di Compose, database berada di network terpisah; di Kubernetes, Service api dan database bertipe ClusterIP.
 - Aplikasi memakai user MySQL biasa, bukan root, dan koneksinya dienkripsi TLS.
 - Semua input divalidasi, dan semua query memakai parameter (mencegah SQL injection).
+- Prometheus dan kube-state-metrics hanya punya hak membaca, dan tidak bisa membaca Secret.
 - Tidak ada password atau token di kode, image, maupun repository.
+  Seluruh riwayat commit bisa diperiksa dengan:
+
+  ```powershell
+  powershell -ExecutionPolicy Bypass -File scripts\cek-rahasia.ps1
+  ```
 
 ---
 
-## 12. Lisensi
+## 13. Lisensi
 
 Kode aplikasi: MIT. Font Bricolage Grotesque dan Atkinson Hyperlegible Next: SIL Open Font License 1.1 (lihat `web/public/fonts/LICENSE.txt`).

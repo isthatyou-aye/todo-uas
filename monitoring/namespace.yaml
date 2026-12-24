@@ -1,0 +1,6 @@
+# Monitoring dipisah dari aplikasi, jadi bisa dipasang atau dihapus
+# tanpa menyentuh namespace todo
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring

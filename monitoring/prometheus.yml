@@ -1,0 +1,50 @@
+# Dari mana Prometheus mengambil metrik, dan seberapa sering
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  # 1. Aplikasi: request, waktu respons, status database.
+  #    Daftar Pod dibaca dari Kubernetes, jadi Pod baru hasil HPA ikut
+  #    dipantau dan Pod yang hilang dilepas tanpa mengubah file ini.
+  - job_name: todo-api
+    kubernetes_sd_configs:
+      - role: pod
+        namespaces: { names: [todo] }
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_name, __meta_kubernetes_pod_container_port_name]
+        regex: todo-api;http
+        action: keep
+      # Pod yang sudah selesai tidak perlu diambil lagi
+      - source_labels: [__meta_kubernetes_pod_phase]
+        regex: Succeeded|Failed
+        action: drop
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+
+  # 2. Status objek Kubernetes: Pod siap, jumlah replica, HPA
+  - job_name: kube-state-metrics
+    honor_labels: true          # pakai label pod dan namespace milik objeknya
+    static_configs:
+      - targets: [kube-state-metrics.monitoring.svc.cluster.local:8080]
+
+  # 3. CPU dan memori setiap container, dari cAdvisor di dalam kubelet
+  - job_name: cadvisor
+    scheme: https
+    metrics_path: /metrics/cadvisor
+    kubernetes_sd_configs:
+      - role: node
+    authorization:
+      credentials_file: /var/run/secrets/kubernetes.io/serviceaccount/token
+    tls_config:
+      # Sertifikat kubelet di Minikube dibuat sendiri (self-signed)
+      insecure_skip_verify: true
+    metric_relabel_configs:
+      # Hanya simpan dua metrik yang dipakai, dan hanya untuk aplikasi ini
+      - source_labels: [namespace, __name__]
+        regex: todo;(container_cpu_usage_seconds_total|container_memory_working_set_bytes)
+        action: keep
+
+  # 4. Prometheus memantau dirinya sendiri
+  - job_name: prometheus
+    static_configs:
+      - targets: [localhost:9090]
