@@ -6,7 +6,7 @@ Proyek UAS mata kuliah Pengembangan dan Operasi, pengembangan dari proyek UTS. A
 |---|---|
 | **Kelompok** | KDA: Kelvin Kurniawan (241112232), Devin Owen Sanusi (241111093), Anggara Adelee (241112271) |
 | **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.1.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.1.0` |
-| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube), GitHub Actions, Prometheus 3.17, Grafana 12.4 |
+| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube), GitHub Actions, Prometheus 3.17, Grafana 12.4, ELK Stack 9.5 |
 
 Perbedaan utama dengan versi UTS: tugas yang tadinya disimpan di file `tasks.json` sekarang disimpan di MySQL. API tidak lagi menyimpan apa pun di memori atau disk, sehingga bisa dijalankan lebih dari satu sekaligus.
 
@@ -342,6 +342,38 @@ Pod api ditemukan otomatis lewat Kubernetes, jadi Pod baru dari HPA langsung iku
 
 Konfigurasinya seluruhnya ada di folder `monitoring/`: data source dan dashboard dibaca dari file, bukan diatur manual lewat tampilan.
 
+### Log terpusat dengan ELK
+
+Metrik menjawab *seberapa banyak* dan *seberapa cepat*, sedangkan log menjawab *apa yang sebenarnya terjadi*. ELK dijalankan bersama aplikasi versi Compose. Butuh sekitar 3 GB memori, jadi matikan Minikube dulu.
+
+```powershell
+minikube stop
+docker compose -f compose.yaml -f elk/compose.yaml up -d
+```
+
+Buka **http://localhost:5601/app/discover** dan pilih data view *Log Todo App*.
+
+```
+ web, api, db ──► log Docker ──► Logstash ──► Elasticsearch ──► Kibana
+                                 dipecah       disimpan          dicari dan
+                                 jadi kolom                      ditampilkan
+```
+
+| Mencari | Ketik di Kibana |
+|---|---|
+| Semua error | `level : "ERROR"` |
+| Request yang gagal karena server | `layanan : "todo-api" and status >= 500` |
+| Request yang lambat | `duration_ms > 100` |
+| Semua log dari satu request | `request_id : "..."` |
+
+Log api sudah berbentuk JSON (`LOG_FORMAT=json`), jadi setiap isinya langsung menjadi kolom. Log Nginx dan MySQL berbentuk teks, dan dipecah oleh Logstash di `elk/logstash.conf`.
+
+Elasticsearch dan Kibana di sini berjalan tanpa login, karena hanya bisa dibuka dari laptop itu sendiri. Untuk produksi, fitur keamanannya wajib dinyalakan.
+
+```powershell
+docker compose -f compose.yaml -f elk/compose.yaml down     # berhenti, data tetap ada
+```
+
 ---
 
 ## 9. Tes otomatis dan mode development
@@ -390,6 +422,7 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 ├── web/                  service web: Containerfile, konfigurasi Nginx, halaman
 ├── db/                   skrip yang dijalankan di dalam container MySQL
 ├── k8s/                  manifest Kubernetes
+├── elk/                  Elasticsearch, Logstash, Kibana
 ├── monitoring/           Prometheus, Grafana (termasuk dashboard), kube-state-metrics
 ├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1, cek-akses.ps1, deploy.ps1, cek-rahasia.ps1
 └── docs/                 contoh data
