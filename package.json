@@ -1,0 +1,14 @@
+{
+  "name": "todo-workspace",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Workspace pengembangan aplikasi To-Do List. Untuk container, lihat README.md.",
+  "scripts": {
+    "postinstall": "npm --prefix api install",
+    "db:up": "docker compose -f compose.dev.yaml up -d",
+    "db:down": "docker compose -f compose.dev.yaml down",
+    "dev": "npm --prefix api run dev",
+    "test": "npm --prefix api test",
+    "test:unit": "npm --prefix api run test:unit"
+  }
+}

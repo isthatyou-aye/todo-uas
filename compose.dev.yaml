@@ -1,0 +1,36 @@
+# =============================================================
+# compose.dev.yaml - MySQL khusus DEVELOPMENT dan TES OTOMATIS
+#
+#   npm run db:up      # nyalakan
+#   npm test           # jalankan tes (memakai database todo_test)
+#   npm run dev        # jalankan aplikasi tanpa container (todo_dev)
+#   npm run db:down    # matikan, isinya ikut hilang
+#
+# Terpisah total dari aplikasi utama (compose.yaml). Datanya disimpan di
+# TMPFS (memori), jadi cepat dan selalu bersih. Password di sini bukan
+# rahasia: hanya bisa diakses dari laptop sendiri dan isinya data percobaan.
+# =============================================================
+name: todo-dev
+
+services:
+  db-dev:
+    image: docker.io/library/mysql:8.4
+    container_name: todo-db-dev
+    command: ["--performance-schema=OFF"]
+    environment:
+      MYSQL_DATABASE: todo_dev
+      MYSQL_USER: todo_dev
+      MYSQL_PASSWORD: khusus-development
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "127.0.0.1:3307:3306"
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ./db/dev-init.sql:/docker-entrypoint-initdb.d/dev-init.sql:ro
+      - ./db:/skrip:ro
+    healthcheck:
+      test: ["CMD", "sh", "/skrip/siap.sh"]
+      interval: 3s
+      timeout: 5s
+      retries: 40

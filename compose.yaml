@@ -1,0 +1,122 @@
+# =============================================================
+# compose.yaml - menjalankan SELURUH aplikasi dengan satu perintah
+#
+#   docker compose up -d --build    # build image lalu jalankan
+#   docker compose ps               # lihat status
+#   docker compose logs -f          # lihat log semua container
+#   docker compose down             # hapus container, data TETAP ada
+#
+# Password dibaca dari file .env (salin dari .env.example), yang tidak
+# ikut ke Git maupun ke image.
+#
+#   browser -> web (Nginx :8080) -> api (Node.js :3000) -> db (MySQL :3306)
+# =============================================================
+name: todo-uas
+
+# Pengaturan yang sama untuk database utama dan database hasil restore
+x-mysql: &mysql
+  image: docker.io/library/mysql:8.4
+  # Statistik internal MySQL dimatikan supaya hemat memori di laptop
+  command: ["--performance-schema=OFF"]
+  environment:
+    MYSQL_DATABASE: ${DB_NAME:-todo}
+    MYSQL_USER: ${DB_USER:-todo}
+    MYSQL_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di file .env (salin dari .env.example)}
+    MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Isi DB_ROOT_PASSWORD di file .env (salin dari .env.example)}
+  healthcheck:
+    # Menjalankan query sungguhan sebagai user aplikasi. Alamat 127.0.0.1
+    # (bukan localhost) supaya server sementara saat inisialisasi, yang
+    # belum membuka port, tidak dianggap siap.
+    test: ["CMD", "sh", "/skrip/siap.sh"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+
+services:
+  # ---------- STATEFUL: satu-satunya tempat data tugas disimpan ----------
+  db:
+    <<: *mysql
+    container_name: todo-db
+    volumes:
+      - todo-db-data:/var/lib/mysql     # NAMED VOLUME: data MySQL
+      - ./db:/skrip:ro                  # BIND MOUNT, hanya baca: skrip backup
+    networks: [backend]
+    restart: unless-stopped
+    # Tidak ada "ports": database hanya bisa diakses dari network backend
+
+  # ---------- STATELESS ----------
+  api:
+    build:
+      context: ./api
+      dockerfile: Containerfile
+    image: ghcr.io/isthatyou-aye/todo-api:2.0.0
+    container_name: todo-api
+    environment:
+      APP_NAME: ${APP_NAME:-Todo Kelompok KDA}
+      APP_ENV: ${APP_ENV:-production}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      DB_HOST: todo-db
+      DB_NAME: ${DB_NAME:-todo}
+      DB_USER: ${DB_USER:-todo}
+      DB_PASSWORD: ${DB_PASSWORD:?Isi DB_PASSWORD di file .env (salin dari .env.example)}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
+    healthcheck:
+      # Memakai endpoint "ready", jadi "healthy" berarti MySQL juga terhubung
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [frontend, backend]
+    restart: unless-stopped
+    # Tidak ada "ports": api hanya bisa diakses lewat web
+
+  # ---------- STATELESS, satu-satunya yang dibuka ke luar ----------
+  web:
+    build:
+      context: ./web
+      dockerfile: Containerfile
+    image: ghcr.io/isthatyou-aye/todo-web:2.0.0
+    container_name: todo-web
+    environment:
+      API_URL: http://todo-api:3000
+    ports:
+      - "8080:8080"                     # host:container
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    depends_on:
+      - api
+    networks: [frontend]
+    restart: unless-stopped
+
+  # ---------- Hanya untuk menguji hasil restore (scripts/restore.ps1) ----------
+  # Container dan volumenya terpisah, sehingga data asli tidak tersentuh.
+  db-restore:
+    <<: *mysql
+    container_name: todo-db-restore
+    volumes:
+      - todo-db-restore-data:/var/lib/mysql
+      - ./db:/skrip:ro
+    networks: [backend]
+    profiles: [restore]
+
+volumes:
+  todo-db-data:
+    name: todo-db-data
+  todo-db-restore-data:
+    name: todo-db-restore-data
+
+# Dua network: web tidak berada di network yang sama dengan database,
+# jadi kalau web dibobol pun database tidak bisa dihubungi langsung.
+networks:
+  frontend:
+    name: todo-frontend
+  backend:
+    name: todo-backend

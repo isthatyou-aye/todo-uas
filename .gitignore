@@ -1,0 +1,17 @@
+# Dependency
+node_modules/
+
+# Hasil backup database: berisi data pengguna, tidak boleh masuk repo
+backup/
+
+# Secret & konfigurasi lokal
+.env
+.env.*
+!.env.example
+
+# Log & sistem
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

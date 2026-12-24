@@ -1,0 +1,244 @@
+[
+  {
+    "title": "Kerjakan laporan UAS Pengembangan dan Operasi",
+    "notes": "Hitam putih, lengkap dengan daftar isi, daftar gambar, dan daftar tabel.",
+    "done": false,
+    "priority": "high",
+    "dueDate": "2027-01-29",
+    "tags": [
+      "uas",
+      "devops"
+    ],
+    "subtasks": [
+      {
+        "title": "Bab Compose dan persistent storage",
+        "done": false
+      },
+      {
+        "title": "Bab Kubernetes",
+        "done": false
+      },
+      {
+        "title": "Bab CI/CD dan monitoring",
+        "done": false
+      }
+    ],
+    "createdAt": "2026-12-20T02:10:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Deploy aplikasi ke Minikube",
+    "notes": "",
+    "done": false,
+    "priority": "high",
+    "dueDate": "2027-01-08",
+    "tags": [
+      "uas",
+      "kubernetes"
+    ],
+    "subtasks": [
+      {
+        "title": "Deployment dan Service",
+        "done": false
+      },
+      {
+        "title": "ConfigMap dan Secret",
+        "done": false
+      },
+      {
+        "title": "PV dan PVC",
+        "done": false
+      }
+    ],
+    "createdAt": "2026-12-21T03:00:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Uji HPA sampai enam Pod",
+    "notes": "",
+    "done": false,
+    "priority": "medium",
+    "dueDate": "2027-01-12",
+    "tags": [
+      "uas",
+      "kubernetes"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-21T03:05:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Buat pipeline CI/CD di GitHub Actions",
+    "notes": "",
+    "done": false,
+    "priority": "medium",
+    "dueDate": "2027-01-16",
+    "tags": [
+      "uas",
+      "devops"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-21T03:10:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Susun dashboard Grafana",
+    "notes": "",
+    "done": false,
+    "priority": "medium",
+    "dueDate": "2027-01-20",
+    "tags": [
+      "uas",
+      "monitoring"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-21T03:15:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Rekam video demo 12 sampai 15 menit",
+    "notes": "",
+    "done": false,
+    "priority": "high",
+    "dueDate": "2027-02-03",
+    "tags": [
+      "uas",
+      "kelompok"
+    ],
+    "subtasks": [
+      {
+        "title": "Bagi bagian tiap anggota",
+        "done": false
+      },
+      {
+        "title": "Latihan sekali",
+        "done": false
+      },
+      {
+        "title": "Rekam",
+        "done": false
+      }
+    ],
+    "createdAt": "2026-12-21T03:20:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Tanyakan ke dosen soal ELK",
+    "notes": "",
+    "done": false,
+    "priority": "low",
+    "dueDate": null,
+    "tags": [
+      "devops"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-22T04:00:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Baca materi rolling update dan rollback",
+    "notes": "",
+    "done": false,
+    "priority": "low",
+    "dueDate": null,
+    "tags": [
+      "kubernetes"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-22T04:10:00.000Z",
+    "completedAt": null
+  },
+  {
+    "title": "Baca RPS bagian proyek UAS",
+    "notes": "",
+    "done": true,
+    "priority": "high",
+    "dueDate": "2026-12-23",
+    "tags": [
+      "uas",
+      "devops"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-19T01:00:00.000Z",
+    "completedAt": "2026-12-20T09:00:00.000Z"
+  },
+  {
+    "title": "Sepakati aplikasi yang dipakai",
+    "notes": "",
+    "done": true,
+    "priority": "medium",
+    "dueDate": null,
+    "tags": [
+      "kelompok"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-19T01:05:00.000Z",
+    "completedAt": "2026-12-21T10:30:00.000Z"
+  },
+  {
+    "title": "Pilih database untuk aplikasi",
+    "notes": "",
+    "done": true,
+    "priority": "medium",
+    "dueDate": null,
+    "tags": [
+      "uas"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-19T01:10:00.000Z",
+    "completedAt": "2026-12-22T09:15:00.000Z"
+  },
+  {
+    "title": "Pindahkan data tugas ke MySQL",
+    "notes": "",
+    "done": true,
+    "priority": "high",
+    "dueDate": "2026-12-26",
+    "tags": [
+      "uas",
+      "devops"
+    ],
+    "subtasks": [
+      {
+        "title": "Buat tabel",
+        "done": true
+      },
+      {
+        "title": "Ubah kode api",
+        "done": true
+      },
+      {
+        "title": "Jalankan tes",
+        "done": true
+      }
+    ],
+    "createdAt": "2026-12-20T01:00:00.000Z",
+    "completedAt": "2026-12-23T12:00:00.000Z"
+  },
+  {
+    "title": "Kerjakan kuis storage dan database",
+    "notes": "",
+    "done": true,
+    "priority": "medium",
+    "dueDate": null,
+    "tags": [
+      "kuliah"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-20T01:10:00.000Z",
+    "completedAt": "2026-12-23T13:00:00.000Z"
+  },
+  {
+    "title": "Pasang Docker Desktop di drive D",
+    "notes": "",
+    "done": true,
+    "priority": "low",
+    "dueDate": null,
+    "tags": [
+      "devops"
+    ],
+    "subtasks": [],
+    "createdAt": "2026-12-23T01:00:00.000Z",
+    "completedAt": "2026-12-24T12:40:00.000Z"
+  }
+]
