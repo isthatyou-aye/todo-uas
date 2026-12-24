@@ -3,8 +3,7 @@
 # Teknik small footprint: MULTI-STAGE BUILD + base image Alpine.
 #
 # Build (dari folder root proyek):
-#   podman build --format docker -t ghcr.io/isthatyou-aye/todo-api:2.0.0 ./api
-# (--format docker diperlukan supaya instruksi HEALTHCHECK ikut tersimpan)
+#   docker build -f api/Containerfile -t ghcr.io/isthatyou-aye/todo-uas-api:2.0.0 ./api
 # =============================================================
 
 # Versi Node.js dikunci ke LTS 24 (tidak memakai tag "latest"),
@@ -35,16 +34,16 @@ FROM docker.io/library/node:${NODE_VERSION}-alpine AS runtime
 
 ARG APP_VERSION=2.0.0
 
-# Metadata standar OCI (terlihat di `podman inspect` dan di GHCR)
+# Metadata standar OCI (terlihat di `docker inspect` dan di GHCR)
 LABEL org.opencontainers.image.title="todo-api" \
       org.opencontainers.image.description="REST API aplikasi To-Do List dengan MySQL" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.authors="Kelvin, Anggara, Devin" \
-      org.opencontainers.image.source="https://github.com/isthatyou-aye/todo" \
+      org.opencontainers.image.source="https://github.com/isthatyou-aye/todo-uas" \
       org.opencontainers.image.licenses="MIT"
 
-# Nilai DEFAULT environment variable. Semuanya boleh ditimpa saat
-# Compose, ConfigMap, atau `podman run -e ...`. Secret (DB_PASSWORD
+# Nilai DEFAULT environment variable. Semuanya boleh ditimpa lewat
+# Compose, ConfigMap, atau `docker run -e ...`. Secret (DB_PASSWORD
 # dan ADMIN_TOKEN) sengaja TIDAK ditulis di sini, karena apa pun yang
 # ditulis di Containerfile ikut tersimpan permanen di image.
 ENV NODE_ENV=production \
@@ -75,12 +74,12 @@ USER 1000
 # Dokumentasi port yang didengarkan aplikasi di dalam container
 EXPOSE 3000
 
-# Podman mengecek kesehatan aplikasi tiap 30 detik lewat /api/health.
+# Docker mengecek kesehatan aplikasi tiap 30 detik lewat /api/health.
 # (Kubernetes mengabaikan HEALTHCHECK dan memakai probe di manifest.)
 # Memakai Node bawaan (tanpa memasang curl) supaya image tetap kecil.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
 
 # Jalankan `node` langsung (bukan `npm start`) supaya sinyal dari
-# `podman stop` atau Kubernetes (SIGTERM) diterima langsung oleh aplikasi.
+# `docker stop` atau Kubernetes (SIGTERM) diterima langsung oleh aplikasi.
 CMD ["node", "src/server.js"]

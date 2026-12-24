@@ -1,0 +1,99 @@
+# =============================================================
+# Database MySQL (STATEFUL)
+#
+# Memakai StatefulSet, bukan Deployment: Pod pengganti baru dibuat SETELAH
+# Pod lama benar-benar berhenti, sehingga tidak pernah ada dua MySQL yang
+# membuka folder data yang sama.
+# =============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-db
+  namespace: todo
+  labels:
+    app.kubernetes.io/name: todo-db
+    app.kubernetes.io/part-of: todo
+spec:
+  type: ClusterIP             # hanya bisa diakses dari dalam cluster
+  selector:
+    app.kubernetes.io/name: todo-db
+  ports:
+    - name: mysql
+      port: 3306
+      targetPort: mysql
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: todo-db
+  namespace: todo
+  labels:
+    app.kubernetes.io/name: todo-db
+    app.kubernetes.io/part-of: todo
+spec:
+  serviceName: todo-db
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-db
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-db
+        app.kubernetes.io/part-of: todo
+    spec:
+      automountServiceAccountToken: false
+      # Waktu untuk MySQL menulis semua data ke disk sebelum dimatikan
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: mysql
+          image: docker.io/library/mysql:8.4
+          # Statistik internal MySQL dimatikan supaya hemat memori di laptop
+          args: ["--performance-schema=OFF"]
+          ports:
+            - name: mysql
+              containerPort: 3306
+          env:
+            - name: MYSQL_DATABASE
+              valueFrom: { configMapKeyRef: { name: todo-config, key: DB_NAME } }
+            - name: MYSQL_USER
+              valueFrom: { configMapKeyRef: { name: todo-config, key: DB_USER } }
+            - name: MYSQL_PASSWORD
+              valueFrom: { secretKeyRef: { name: todo-secret, key: DB_PASSWORD } }
+            - name: MYSQL_ROOT_PASSWORD
+              valueFrom: { secretKeyRef: { name: todo-secret, key: DB_ROOT_PASSWORD } }
+          # Start pertama kali membuat database dulu, diberi waktu sampai 5 menit.
+          # Liveness dan readiness baru berjalan setelah startup probe berhasil.
+          startupProbe:
+            exec: { command: [sh, /skrip/siap.sh] }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          # Hidup: server MySQL menjawab. Gagal terus-menerus -> container di-restart
+          livenessProbe:
+            exec: { command: [mysqladmin, ping, -h, 127.0.0.1, --silent] }
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          # Siap: user aplikasi bisa menjalankan query. Gagal -> dikeluarkan dari Service
+          readinessProbe:
+            exec: { command: [sh, /skrip/siap.sh] }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1Gi }
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/mysql
+            - name: skrip
+              mountPath: /skrip
+              readOnly: true
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: todo-db-pvc
+        - name: skrip
+          configMap:
+            name: todo-db-skrip   # dibuat dari folder db/

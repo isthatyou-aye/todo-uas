@@ -2,7 +2,7 @@
 # Containerfile - service "web" (Nginx: frontend + reverse proxy)
 #
 # Build (dari folder root proyek):
-#   podman build --format docker -t ghcr.io/isthatyou-aye/todo-web:2.0.0 ./web
+#   docker build -f web/Containerfile -t ghcr.io/isthatyou-aye/todo-uas-web:2.0.0 ./web
 #
 # Kenapa single-stage? Frontend ini berupa file statis (HTML/CSS/JS)
 # tanpa proses build (tidak ada npm run build), jadi tidak ada
@@ -21,7 +21,7 @@ LABEL org.opencontainers.image.title="todo-web" \
       org.opencontainers.image.description="Frontend + reverse proxy Nginx aplikasi To-Do List" \
       org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.authors="Kelvin, Anggara, Devin" \
-      org.opencontainers.image.source="https://github.com/isthatyou-aye/todo" \
+      org.opencontainers.image.source="https://github.com/isthatyou-aye/todo-uas" \
       org.opencontainers.image.licenses="MIT"
 
 # API_URL : alamat service api. Di Compose cukup nama containernya; di

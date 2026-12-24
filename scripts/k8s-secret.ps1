@@ -1,0 +1,38 @@
+# =============================================================
+# k8s-secret.ps1 - membuat Secret Kubernetes dari file .env
+#
+#   powershell -ExecutionPolicy Bypass -File scripts\k8s-secret.ps1
+#
+# Hanya tiga nilai rahasia yang diambil dari .env. Nilainya dikirim
+# langsung ke cluster: tidak ditampilkan di layar dan tidak ditulis ke file.
+# =============================================================
+$ErrorActionPreference = 'Stop'
+Set-Location (Split-Path $PSScriptRoot -Parent)
+if (-not (Test-Path .env)) { throw 'File .env belum ada. Salin dari .env.example lalu isi nilainya.' }
+
+$env_ = @{}
+foreach ($baris in Get-Content .env) {
+    if ($baris -match '^\s*([A-Z_]+)\s*=\s*(.*?)\s*$') { $env_[$Matches[1]] = $Matches[2] }
+}
+
+$data = [ordered]@{}
+foreach ($nama in 'DB_PASSWORD', 'DB_ROOT_PASSWORD', 'ADMIN_TOKEN') {
+    $nilai = $env_[$nama]
+    if (-not $nilai -or $nilai -like 'ganti-*') { throw "$nama di file .env belum diisi." }
+    $data[$nama] = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($nilai))
+}
+
+$manifest = [ordered]@{
+    apiVersion = 'v1'
+    kind       = 'Secret'
+    metadata   = @{ name = 'todo-secret'; namespace = 'todo'; labels = @{ 'app.kubernetes.io/part-of' = 'todo' } }
+    type       = 'Opaque'
+    data       = $data
+} | ConvertTo-Json -Depth 5
+
+kubectl apply -f k8s/namespace.yaml
+if ($LASTEXITCODE -ne 0) { throw 'Cluster tidak bisa dihubungi. Jalankan "minikube start" dulu.' }
+
+# --server-side: isi Secret tidak ikut disalin ke annotation
+$manifest | kubectl apply --server-side -f -
+if ($LASTEXITCODE -ne 0) { throw 'Secret gagal dibuat.' }

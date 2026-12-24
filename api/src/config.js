@@ -24,8 +24,7 @@ const config = {
   appVersion: process.env.APP_VERSION || 'dev',
 
   // Database MySQL: tempat semua data STATEFUL disimpan.
-  // Di Kubernetes, host/port/nama berasal dari ConfigMap,
-  // sedangkan user/password berasal dari Secret.
+  // Di Kubernetes, password berasal dari Secret, sisanya dari ConfigMap.
   db: {
     host: process.env.DB_HOST || '127.0.0.1',
     port: readInt('DB_PORT', 3306),

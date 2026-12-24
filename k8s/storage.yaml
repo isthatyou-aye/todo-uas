@@ -1,0 +1,41 @@
+# Tempat data MySQL. PV = penyimpanan yang tersedia di cluster,
+# PVC = permintaan penyimpanan yang dipakai oleh Pod database.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: todo-db-pv
+  labels:
+    app.kubernetes.io/part-of: todo
+spec:
+  capacity:
+    storage: 2Gi
+  accessModes: [ReadWriteOnce]
+  # Retain: data tidak ikut terhapus walaupun PVC-nya dihapus
+  persistentVolumeReclaimPolicy: Retain
+  # Kosong = tidak memakai penyedia otomatis, PV ini disiapkan sendiri
+  storageClassName: ""
+  # PV ini hanya boleh dipakai oleh PVC di bawah
+  claimRef:
+    namespace: todo
+    name: todo-db-pvc
+  hostPath:
+    # Folder di node Minikube. /var disimpan di volume Docker, jadi isinya
+    # tetap ada setelah "minikube stop" (tetapi hilang oleh "minikube delete").
+    # hostPath hanya cocok untuk cluster satu node seperti Minikube.
+    path: /var/lib/todo-db
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: todo-db-pvc
+  namespace: todo
+  labels:
+    app.kubernetes.io/part-of: todo
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: ""
+  volumeName: todo-db-pv
+  resources:
+    requests:
+      storage: 2Gi

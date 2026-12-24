@@ -5,7 +5,7 @@
   "description": "Workspace pengembangan aplikasi To-Do List. Untuk container, lihat README.md.",
   "scripts": {
     "postinstall": "npm --prefix api install",
-    "db:up": "docker compose -f compose.dev.yaml up -d",
+    "db:up": "docker compose -f compose.dev.yaml up -d --wait",
     "db:down": "docker compose -f compose.dev.yaml down",
     "dev": "npm --prefix api run dev",
     "test": "npm --prefix api test",

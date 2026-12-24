@@ -1,0 +1,94 @@
+# =============================================================
+# REST API Node.js (STATELESS)
+#
+# "replicas" sengaja tidak ditulis: jumlah Pod diatur oleh HPA (hpa.yaml),
+# minimal 2 dan maksimal 6. Kalau ditulis di sini, setiap "kubectl apply"
+# akan mengembalikan jumlah Pod yang sudah diatur HPA.
+# =============================================================
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-api
+  namespace: todo
+  labels:
+    app.kubernetes.io/name: todo-api
+    app.kubernetes.io/part-of: todo
+spec:
+  type: ClusterIP             # hanya bisa diakses dari dalam cluster
+  selector:
+    app.kubernetes.io/name: todo-api
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-api
+  namespace: todo
+  labels:
+    app.kubernetes.io/name: todo-api
+    app.kubernetes.io/part-of: todo
+spec:
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: todo-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0       # Pod lama baru dimatikan setelah penggantinya siap
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: todo-api
+        app.kubernetes.io/part-of: todo
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: api
+          image: ghcr.io/isthatyou-aye/todo-uas-api:2.0.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef: { name: todo-config }
+          env:
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: todo-secret, key: DB_PASSWORD } }
+            - name: ADMIN_TOKEN
+              valueFrom: { secretKeyRef: { name: todo-secret, key: ADMIN_TOKEN } }
+          # Hidup: proses Node.js masih menjawab. Tidak bergantung pada MySQL,
+          # karena me-restart api tidak akan memperbaiki database yang mati.
+          livenessProbe:
+            httpGet: { path: /api/health/live, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          # Siap: MySQL bisa dibaca. Gagal -> Pod tidak dikirimi request
+          readinessProbe:
+            httpGet: { path: /api/health/ready, port: http }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          lifecycle:
+            # Memberi waktu Service berhenti mengirim request ke Pod ini
+            # sebelum aplikasinya dimatikan
+            preStop:
+              sleep: { seconds: 5 }
+          resources:
+            requests: { cpu: 200m, memory: 128Mi }
+            limits: { cpu: 500m, memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

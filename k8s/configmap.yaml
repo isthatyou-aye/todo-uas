@@ -1,0 +1,36 @@
+# Konfigurasi biasa (BUKAN rahasia). Password dan token ada di Secret.
+#
+# Environment variable hanya dibaca saat container start, jadi setelah
+# mengubah file ini:
+#   kubectl apply -k k8s
+#   kubectl rollout restart deployment/todo-api deployment/todo-web -n todo
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-config
+  namespace: todo
+  labels:
+    app.kubernetes.io/part-of: todo
+data:
+  # Dipakai api
+  APP_NAME: Todo Kelompok KDA
+  APP_ENV: kubernetes
+  LOG_FORMAT: json
+  DB_HOST: todo-db          # nama Service database
+  DB_PORT: "3306"
+  # Dipakai api dan db
+  DB_NAME: todo
+  DB_USER: todo
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-web-config
+  namespace: todo
+  labels:
+    app.kubernetes.io/part-of: todo
+data:
+  # Harus nama LENGKAP Service. Nginx bertanya langsung ke DNS cluster dan
+  # tidak memakai daftar "search" di /etc/resolv.conf, sehingga nama pendek
+  # seperti http://todo-api:3000 tidak ditemukan dan berakhir 502.
+  API_URL: http://todo-api.todo.svc.cluster.local:3000

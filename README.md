@@ -5,8 +5,8 @@ Proyek UAS mata kuliah Pengembangan dan Operasi, pengembangan dari proyek UTS. A
 | | |
 |---|---|
 | **Kelompok** | KDA: Kelvin Kurniawan (241112232), Devin Owen Sanusi (241111093), Anggara Adelee (241112271) |
-| **Image** | `ghcr.io/isthatyou-aye/todo-web:2.0.0` dan `ghcr.io/isthatyou-aye/todo-api:2.0.0` |
-| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose |
+| **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.0.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.0.0` |
+| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube) |
 
 Perbedaan utama dengan versi UTS: tugas yang tadinya disimpan di file `tasks.json` sekarang disimpan di MySQL. API tidak lagi menyimpan apa pun di memori atau disk, sehingga bisa dijalankan lebih dari satu sekaligus.
 
@@ -37,7 +37,7 @@ Web dan database berada di network yang berbeda, jadi database hanya bisa dihubu
 
 ---
 
-## 2. Menjalankan dengan Compose
+## 2. Menjalankan dengan Docker Compose
 
 Prasyarat: Docker Desktop (atau Podman) dengan Compose. Semua perintah dijalankan di PowerShell dari folder proyek. Kalau memakai Podman, ganti `docker` dengan `podman`.
 
@@ -117,7 +117,84 @@ powershell -ExecutionPolicy Bypass -File scripts\restore.ps1 -Utama
 
 ---
 
-## 5. Health check dan metrik
+## 5. Menjalankan di Kubernetes (Minikube)
+
+Prasyarat: Docker Desktop menyala, Minikube 1.39, `kubectl`, dan file `.env` yang sudah diisi (bagian 2).
+
+**1. Membuat cluster** (cukup sekali). `--ports` membuka port cluster ke laptop: 30080 untuk aplikasi, 30090 untuk Prometheus, 30300 untuk Grafana. Port hanya bisa ditentukan saat cluster dibuat.
+
+```powershell
+minikube start --driver=docker --kubernetes-version=v1.37.0 --cpus=4 --memory=6g --addons=metrics-server "--ports=127.0.0.1:30080:30080,127.0.0.1:30090:30090,127.0.0.1:30300:30300"
+```
+
+**2. Memasukkan image** hasil build lokal ke cluster:
+
+```powershell
+docker compose build
+minikube image load ghcr.io/isthatyou-aye/todo-uas-api:2.0.0
+minikube image load ghcr.io/isthatyou-aye/todo-uas-web:2.0.0
+```
+
+**3. Membuat Secret dari `.env`, lalu menjalankan semua manifest:**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\k8s-secret.ps1
+kubectl apply -k k8s
+kubectl get pods -n todo          # tunggu sampai semuanya 1/1 Running
+```
+
+Buka **http://localhost:30080**.
+
+| File | Objek | Keterangan |
+|---|---|---|
+| `namespace.yaml` | Namespace `todo` | Tempat semua objek aplikasi |
+| `configmap.yaml` | 2 ConfigMap | Konfigurasi biasa untuk api, db, dan web |
+| `secret.example.yaml` | Contoh Secret | Tidak ikut di-apply; Secret asli dibuat dari `.env` |
+| `storage.yaml` | PersistentVolume, PersistentVolumeClaim | Penyimpanan MySQL 2 GiB, kebijakan `Retain` |
+| `db.yaml` | StatefulSet, Service | MySQL, 1 Pod |
+| `api.yaml` | Deployment, Service | API, 2 sampai 6 Pod |
+| `web.yaml` | Deployment, Service NodePort | Nginx, 2 Pod |
+| `hpa.yaml` | HorizontalPodAutoscaler | Target CPU 60% dari request |
+
+| Pod | Liveness | Readiness |
+|---|---|---|
+| `todo-api` | `/api/health/live`: proses menjawab | `/api/health/ready`: MySQL bisa dibaca |
+| `todo-web` | `/healthz` | `/healthz` |
+| `todo-db` | `mysqladmin ping` | Query dengan user aplikasi |
+
+**Bukti data tetap ada setelah Pod database dihapus.** UID berubah (Pod baru), checksum tetap sama.
+
+```powershell
+kubectl get pod todo-db-0 -n todo -o jsonpath="{.metadata.uid}"
+kubectl exec -n todo todo-db-0 -- sh /skrip/ringkas.sh
+kubectl delete pod todo-db-0 -n todo
+kubectl wait --for=condition=ready pod/todo-db-0 -n todo --timeout=180s
+kubectl get pod todo-db-0 -n todo -o jsonpath="{.metadata.uid}"
+kubectl exec -n todo todo-db-0 -- sh /skrip/ringkas.sh
+```
+
+`minikube stop` aman untuk data. `minikube delete` menghapus cluster **beserta datanya**.
+
+### Masalah yang pernah ditemui: 502 setelah pindah dari Compose
+
+| | |
+|---|---|
+| **Gejala** | Halaman terbuka, tetapi daftar tugas gagal dimuat: "Service api sedang tidak bisa dihubungi (502)" |
+| **Penyebab** | `API_URL` memakai nama pendek `http://todo-api:3000` seperti di Compose. Nginx bertanya langsung ke DNS cluster tanpa melengkapi nama itu dengan daftar `search` di `/etc/resolv.conf`, dan nama pendek tidak punya alamat di DNS cluster |
+| **Diagnosis** | Semua Pod `1/1`, Service punya endpoint, dan `wget` dari Pod web berhasil, tetapi log Nginx berisi `todo-api could not be resolved`. `nslookup` untuk nama lengkap menghasilkan IP, untuk `todo-api.` tidak |
+| **Perbaikan** | `API_URL` di ConfigMap memakai nama lengkap: `http://todo-api.todo.svc.cluster.local:3000` |
+| **Verifikasi** | `/api/health/ready` lewat Nginx menjawab `siap`, dan daftar tugas tampil lagi |
+
+Masalah ini bisa dimunculkan lagi lalu dikembalikan dengan:
+
+```powershell
+kubectl set env deployment/todo-web API_URL=http://todo-api:3000 -n todo     # muncul 502
+kubectl set env deployment/todo-web API_URL- -n todo                         # kembali memakai ConfigMap
+```
+
+---
+
+## 6. Health check dan metrik
 
 | Endpoint | Fungsi | Saat MySQL mati |
 |---|---|---|
@@ -143,7 +220,7 @@ docker exec todo-api wget -qO- http://127.0.0.1:3000/metrics
 
 ---
 
-## 6. Tes otomatis dan mode development
+## 7. Tes otomatis dan mode development
 
 Membutuhkan Node.js 22 atau lebih baru. MySQL untuk tes terpisah total dari aplikasi utama dan disimpan di memori (tmpfs).
 
@@ -159,7 +236,7 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 7. Endpoint API
+## 8. Endpoint API
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
@@ -175,7 +252,7 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 8. Struktur folder
+## 9. Struktur folder
 
 ```
 ├── compose.yaml          aplikasi lengkap: web, api, db
@@ -187,22 +264,23 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 │   └── test/             tes unit dan integrasi
 ├── web/                  service web: Containerfile, konfigurasi Nginx, halaman
 ├── db/                   skrip yang dijalankan di dalam container MySQL
-├── scripts/              backup.ps1 dan restore.ps1
+├── k8s/                  manifest Kubernetes
+├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1
 └── docs/                 contoh data
 ```
 
 ---
 
-## 9. Keamanan
+## 10. Keamanan
 
 - Container api (uid 1000) dan web (uid 101) berjalan sebagai non-root; kode aplikasi hanya bisa dibaca.
-- Hanya web yang membuka port. Database berada di network terpisah.
+- Hanya web yang dibuka ke luar. Di Compose, database berada di network terpisah; di Kubernetes, Service api dan database bertipe ClusterIP.
 - Aplikasi memakai user MySQL biasa, bukan root, dan koneksinya dienkripsi TLS.
 - Semua input divalidasi, dan semua query memakai parameter (mencegah SQL injection).
 - Tidak ada password atau token di kode, image, maupun repository.
 
 ---
 
-## 10. Lisensi
+## 11. Lisensi
 
 Kode aplikasi: MIT. Font Bricolage Grotesque dan Atkinson Hyperlegible Next: SIL Open Font License 1.1 (lihat `web/public/fonts/LICENSE.txt`).

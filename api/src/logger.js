@@ -2,7 +2,7 @@
 // logger.js
 // Semua log ditulis ke STDOUT/STDERR (bukan ke file), sesuai
 // best practice container: Podman/Kubernetes yang menampung log, dan
-// kita membacanya dengan `podman logs` atau `kubectl logs`.
+// kita membacanya dengan `docker logs` atau `kubectl logs`.
 // =============================================================
 const config = require('./config');
 

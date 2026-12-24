@@ -1,0 +1,12 @@
+# Skrip di folder ini dijadikan ConfigMap supaya bisa dipakai Pod database,
+# jadi Compose dan Kubernetes memakai skrip yang sama persis.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: todo
+configMapGenerator:
+  - name: todo-db-skrip
+    files: [siap.sh, ringkas.sh]
+    options:
+      disableNameSuffixHash: true
+      labels:
+        app.kubernetes.io/part-of: todo

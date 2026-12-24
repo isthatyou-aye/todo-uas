@@ -38,7 +38,7 @@ const server = app.listen(config.port, '0.0.0.0', (err) => {
 
 db.connectWithRetry({ logger, isStopping });
 
-// `podman stop` dan Kubernetes mengirim SIGTERM sebelum mematikan container.
+// `docker stop` dan Kubernetes mengirim SIGTERM sebelum mematikan container.
 // Request yang sedang berjalan diselesaikan dulu, baru proses keluar.
 function shutdown(signal) {
   if (stopping) return;
