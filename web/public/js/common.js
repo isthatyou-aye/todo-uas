@@ -255,7 +255,7 @@
       document.querySelectorAll('[data-app-name]').forEach((node) => { node.textContent = info.appName; });
       const footer = document.querySelector('[data-app-footer]');
       if (footer) {
-        footer.textContent = info.appName + ', versi ' + info.appVersion + ' (' + info.appEnv + ').';
+        footer.textContent = info.appName + ', versi ' + info.appVersion + ' (' + info.appEnv + '). Dilayani oleh ' + info.hostname + '.';
       }
       const page = document.body.dataset.pageTitle;
       if (page) document.title = page + ' | ' + info.appName;

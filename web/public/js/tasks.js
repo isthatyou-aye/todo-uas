@@ -456,7 +456,7 @@
     ]);
 
     if (total === 0) {
-      return box('Halaman masih kosong', 'Tulis tugas pertamamu di kolom di atas. Coba ketik: Kerjakan laporan #uts !tinggi @besok',
+      return box('Halaman masih kosong', 'Tulis tugas pertamamu di kolom di atas. Coba ketik: Kerjakan laporan #uas !tinggi @besok',
         el('button', { type: 'button', class: 'btn', text: 'Tulis tugas pertama', onclick: () => dom.composerInput.focus() }), 'edit');
     }
     if (hasFilters() && lists.done.length === 0) {

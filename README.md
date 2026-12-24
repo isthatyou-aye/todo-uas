@@ -5,8 +5,8 @@ Proyek UAS mata kuliah Pengembangan dan Operasi, pengembangan dari proyek UTS. A
 | | |
 |---|---|
 | **Kelompok** | KDA: Kelvin Kurniawan (241112232), Devin Owen Sanusi (241111093), Anggara Adelee (241112271) |
-| **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.0.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.0.0` |
-| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube) |
+| **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.1.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.1.0` |
+| **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube), GitHub Actions |
 
 Perbedaan utama dengan versi UTS: tugas yang tadinya disimpan di file `tasks.json` sekarang disimpan di MySQL. API tidak lagi menyimpan apa pun di memori atau disk, sehingga bisa dijalankan lebih dari satu sekaligus.
 
@@ -131,8 +131,8 @@ minikube start --driver=docker --kubernetes-version=v1.37.0 --cpus=4 --memory=6g
 
 ```powershell
 docker compose build
-minikube image load ghcr.io/isthatyou-aye/todo-uas-api:2.0.0
-minikube image load ghcr.io/isthatyou-aye/todo-uas-web:2.0.0
+minikube image load ghcr.io/isthatyou-aye/todo-uas-api:2.1.0
+minikube image load ghcr.io/isthatyou-aye/todo-uas-web:2.1.0
 ```
 
 **3. Membuat Secret dari `.env`, lalu menjalankan semua manifest:**
@@ -175,6 +175,47 @@ kubectl exec -n todo todo-db-0 -- sh /skrip/ringkas.sh
 
 `minikube stop` aman untuk data. `minikube delete` menghapus cluster **beserta datanya**.
 
+### Self-healing
+
+Pod yang dihapus diganti otomatis, tanpa perintah untuk membuat Pod baru.
+
+```powershell
+$pod = kubectl get pods -n todo -l app.kubernetes.io/name=todo-api -o "jsonpath={.items[0].metadata.name}"
+kubectl delete pod $pod -n todo --wait=false
+kubectl get pods -n todo -l app.kubernetes.io/name=todo-api
+```
+
+### Horizontal Pod Autoscaler
+
+CPU request 200m dan limit 500m per Pod, target 60% dari request, minimal 2 dan maksimal 6 Pod. `uji-beban.yaml` mengirim beban dari 40 pengguna selama 150 detik lewat jalur yang sama dengan pengguna asli.
+
+```powershell
+kubectl delete job uji-beban -n todo --ignore-not-found
+kubectl apply -f k8s/uji-beban.yaml
+1..40 | ForEach-Object { "$(Get-Date -Format HH:mm:ss)  $(kubectl get hpa todo-api -n todo --no-headers)"; Start-Sleep 10 }
+kubectl logs -n todo job/uji-beban        # jumlah request, kegagalan, waktu respons
+```
+
+Jumlah Pod dikurangi setelah beban rendah selama 60 detik (bawaan Kubernetes 300 detik). Data CPU dari metrics-server Minikube diperbarui tiap 60 detik, jadi perubahan jumlah Pod baru terlihat sekitar satu menit setelah beban berubah.
+
+### Rolling update dan rollback
+
+Jalankan pemeriksa akses di jendela PowerShell terpisah, lalu ganti versi image di jendela utama:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\cek-akses.ps1 -Detik 120
+```
+
+```powershell
+kubectl set image deployment/todo-api api=ghcr.io/isthatyou-aye/todo-uas-api:2.1.0 -n todo
+kubectl set image deployment/todo-web web=ghcr.io/isthatyou-aye/todo-uas-web:2.1.0 -n todo
+kubectl rollout status deployment/todo-api -n todo
+kubectl rollout history deployment/todo-api -n todo
+kubectl rollout undo deployment/todo-api deployment/todo-web -n todo      # kembali ke versi sebelumnya
+```
+
+Aplikasi tetap bisa diakses karena Pod lama baru dimatikan setelah Pod baru lulus readiness probe (`maxUnavailable: 0`), dan Pod yang akan dimatikan menunggu 5 detik (`preStop`) sampai tidak lagi menerima request.
+
 ### Masalah yang pernah ditemui: 502 setelah pindah dari Compose
 
 | | |
@@ -194,7 +235,38 @@ kubectl set env deployment/todo-web API_URL- -n todo                         # k
 
 ---
 
-## 6. Health check dan metrik
+## 6. CI/CD dengan GitHub Actions
+
+Setiap push ke `main` yang mengubah aplikasi menjalankan `.github/workflows/ci-cd.yaml`:
+
+| Tahap | Dijalankan di | Isi |
+|---|---|---|
+| **Test** | Server GitHub | 27 tes otomatis dengan MySQL sungguhan, dan pemeriksaan manifest |
+| **Build, tag, push** | Server GitHub | Image api dan web di-push ke GHCR dengan tag versi + commit, misalnya `2.1.0-1a2b3c4` |
+| **Deploy, verify** | Self-hosted runner di laptop | `scripts/deploy.ps1`: `kubectl apply`, menunggu rolling update, lalu memastikan versi baru menjawab dan database terhubung |
+
+Tahap berikutnya hanya berjalan kalau tahap sebelumnya berhasil. Kalau versi baru gagal siap, `deploy.ps1` mengembalikan versi sebelumnya dan pipeline ditandai gagal.
+
+**Kenapa memakai self-hosted runner?** Minikube berada di laptop dan tidak bisa dihubungi dari internet. Runner di laptop yang menghubungi GitHub untuk mengambil pekerjaan, sehingga tidak ada port yang perlu dibuka dan kubeconfig tidak perlu dikirim ke mana pun.
+
+| Rahasia | Tempatnya |
+|---|---|
+| Token untuk push image | `GITHUB_TOKEN`, dibuat otomatis untuk setiap pipeline dan hangus setelahnya |
+| kubeconfig | Hanya di laptop |
+| Password database dan token admin | Secret Kubernetes, dibuat dari `.env` yang tidak masuk Git |
+
+Repository ini publik, jadi runner hanya dinyalakan saat dibutuhkan, pipeline tidak berjalan untuk pull request, dan workflow dari kontributor luar harus disetujui dulu.
+
+Menyalakan runner (setelah didaftarkan lewat *Settings, Actions, Runners* dengan label `minikube`):
+
+```powershell
+cd D:\actions-runner
+.\run.cmd
+```
+
+---
+
+## 7. Health check dan metrik
 
 | Endpoint | Fungsi | Saat MySQL mati |
 |---|---|---|
@@ -220,7 +292,7 @@ docker exec todo-api wget -qO- http://127.0.0.1:3000/metrics
 
 ---
 
-## 7. Tes otomatis dan mode development
+## 8. Tes otomatis dan mode development
 
 Membutuhkan Node.js 22 atau lebih baru. MySQL untuk tes terpisah total dari aplikasi utama dan disimpan di memori (tmpfs).
 
@@ -236,7 +308,7 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 8. Endpoint API
+## 9. Endpoint API
 
 | Method | Endpoint | Fungsi |
 |---|---|---|
@@ -252,9 +324,10 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 9. Struktur folder
+## 10. Struktur folder
 
 ```
+├── .github/workflows/    pipeline CI/CD
 ├── compose.yaml          aplikasi lengkap: web, api, db
 ├── compose.dev.yaml      MySQL untuk development dan tes
 ├── .env.example          contoh konfigurasi (salin jadi .env)
@@ -265,13 +338,13 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 ├── web/                  service web: Containerfile, konfigurasi Nginx, halaman
 ├── db/                   skrip yang dijalankan di dalam container MySQL
 ├── k8s/                  manifest Kubernetes
-├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1
+├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1, cek-akses.ps1, deploy.ps1
 └── docs/                 contoh data
 ```
 
 ---
 
-## 10. Keamanan
+## 11. Keamanan
 
 - Container api (uid 1000) dan web (uid 101) berjalan sebagai non-root; kode aplikasi hanya bisa dibaca.
 - Hanya web yang dibuka ke luar. Di Compose, database berada di network terpisah; di Kubernetes, Service api dan database bertipe ClusterIP.
@@ -281,6 +354,6 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 
 ---
 
-## 11. Lisensi
+## 12. Lisensi
 
 Kode aplikasi: MIT. Font Bricolage Grotesque dan Atkinson Hyperlegible Next: SIL Open Font License 1.1 (lihat `web/public/fonts/LICENSE.txt`).

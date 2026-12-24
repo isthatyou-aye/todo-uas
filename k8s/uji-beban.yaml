@@ -1,0 +1,100 @@
+# =============================================================
+# Uji beban untuk membuktikan HPA. TIDAK ikut "kubectl apply -k k8s".
+#
+#   kubectl delete job uji-beban -n todo --ignore-not-found
+#   kubectl apply -f k8s/uji-beban.yaml
+#   kubectl logs -n todo job/uji-beban          # hasil, setelah selesai
+#
+# Beban dikirim lewat Service web, jadi menempuh jalur yang sama dengan
+# pengguna: web -> api -> MySQL. Memakai image api yang sudah ada di
+# cluster, sehingga tidak perlu mengunduh alat tambahan.
+# =============================================================
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: uji-beban-skrip
+  namespace: todo
+data:
+  beban.js: |
+    const http = require('node:http');
+
+    const url = process.env.TARGET;
+    const users = Number(process.env.PENGGUNA);
+    const seconds = Number(process.env.DURASI_DETIK);
+    const agent = new http.Agent({ keepAlive: true, maxSockets: users });
+
+    const results = {};
+    const latencies = [];
+
+    // Satu request; hasilnya kode status HTTP atau kode error koneksi
+    const send = () => new Promise((resolve) => {
+      const start = performance.now();
+      const done = (result) => {
+        results[result] = (results[result] || 0) + 1;
+        latencies.push(performance.now() - start);
+        resolve();
+      };
+      http.get(url, { agent, timeout: 10000 }, (res) => {
+        res.resume();
+        res.on('end', () => done(res.statusCode));
+        res.on('error', (err) => done(err.code));
+      }).on('timeout', function onTimeout() { this.destroy(new Error('timeout')); })
+        .on('error', (err) => done(err.code || err.message));
+    });
+
+    async function main() {
+      console.log(`Mulai: ${users} pengguna selama ${seconds} detik ke ${url}`);
+      const end = Date.now() + seconds * 1000;
+      // Setiap pengguna mengirim request berikutnya setelah yang sebelumnya dijawab
+      await Promise.all(Array.from({ length: users }, async () => {
+        while (Date.now() < end) await send();
+      }));
+
+      latencies.sort((a, b) => a - b);
+      const p = (q) => `${latencies[Math.floor(latencies.length * q)].toFixed(0)} ms`;
+      const failed = latencies.length - (results[200] || 0);
+      console.log(`Total request : ${latencies.length} (${Math.round(latencies.length / seconds)} per detik)`);
+      console.log(`Hasil         : ${JSON.stringify(results)}`);
+      console.log(`Gagal         : ${failed}`);
+      console.log(`Waktu respons : median ${p(0.5)}, persentil 95 ${p(0.95)}`);
+    }
+    main();
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: uji-beban
+  namespace: todo
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: uji-beban
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: beban
+          image: ghcr.io/isthatyou-aye/todo-uas-api:2.1.0
+          imagePullPolicy: IfNotPresent
+          command: [node, /skrip/beban.js]
+          env:
+            - { name: TARGET, value: "http://todo-web.todo.svc.cluster.local:8080/api/stats" }
+            - { name: PENGGUNA, value: "40" }
+            - { name: DURASI_DETIK, value: "150" }
+          resources:
+            requests: { cpu: 100m, memory: 64Mi }
+            limits: { cpu: "1", memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: skrip, mountPath: /skrip, readOnly: true }
+      volumes:
+        - name: skrip
+          configMap: { name: uji-beban-skrip }

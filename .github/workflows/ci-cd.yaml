@@ -1,0 +1,117 @@
+# =============================================================
+# Pipeline CI/CD
+#
+#   push ke main  ->  test  ->  build, tag, push  ->  deploy, verify
+#
+# test dan build berjalan di server GitHub. deploy berjalan di self-hosted
+# runner pada laptop, karena cluster Minikube tidak bisa dihubungi dari
+# internet. kubeconfig tetap di laptop dan tidak pernah dikirim ke GitHub.
+#
+# Tidak ada password di file ini. Push image memakai GITHUB_TOKEN, yaitu token
+# sementara yang dibuat GitHub untuk setiap pipeline lalu hangus setelahnya.
+# =============================================================
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+    # Perubahan dokumentasi saja tidak perlu deploy ulang
+    paths: ["api/**", "web/**", "db/**", "k8s/**", "scripts/deploy.ps1", ".github/workflows/ci-cd.yaml"]
+  workflow_dispatch:          # bisa juga dijalankan manual dari tab Actions
+
+# Hak akses minimum; ditambah hanya di job yang membutuhkannya
+permissions:
+  contents: read
+
+# Kalau ada push beruntun, deploy dikerjakan bergantian
+concurrency:
+  group: ci-cd
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: api/package-lock.json
+      - name: Pasang dependency
+        run: npm ci --prefix api
+      - name: Nyalakan MySQL khusus tes
+        run: npm run db:up
+      - name: Jalankan tes unit dan integrasi
+        run: npm test
+      - name: Periksa manifest Kubernetes
+        run: kubectl kustomize k8s > /dev/null
+
+  build:
+    name: Build, tag, push
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write         # untuk push ke GHCR
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tentukan tag image
+        id: tag
+        # Contoh: 2.1.0-1a2b3c4. Versi aplikasi + commit asalnya, sehingga setiap
+        # image bisa dilacak ke kodenya dan tag tidak pernah dipakai ulang.
+        run: |
+          version=$(node -p "require('./api/package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$version-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - name: Login ke GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build dan push image api
+        uses: docker/build-push-action@v7
+        with:
+          context: api
+          file: api/Containerfile
+          push: true
+          build-args: APP_VERSION=${{ steps.tag.outputs.tag }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/todo-uas-api:${{ steps.tag.outputs.tag }}
+            ghcr.io/${{ github.repository_owner }}/todo-uas-api:${{ steps.tag.outputs.version }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,scope=api,mode=max
+      - name: Build dan push image web
+        uses: docker/build-push-action@v7
+        with:
+          context: web
+          file: web/Containerfile
+          push: true
+          build-args: APP_VERSION=${{ steps.tag.outputs.tag }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/todo-uas-web:${{ steps.tag.outputs.tag }}
+            ghcr.io/${{ github.repository_owner }}/todo-uas-web:${{ steps.tag.outputs.version }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,scope=web,mode=max
+
+  deploy:
+    name: Deploy, verify
+    needs: build
+    runs-on: [self-hosted, minikube]
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -File "{0}"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Deploy ke Minikube dan verifikasi
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: .\scripts\deploy.ps1 -Tag $env:TAG

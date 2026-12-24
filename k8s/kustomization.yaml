@@ -11,3 +11,9 @@ resources:
   - api.yaml
   - web.yaml
   - hpa.yaml
+# Versi image yang dijalankan. Pipeline CI/CD menggantinya dengan tag hasil build.
+images:
+  - name: ghcr.io/isthatyou-aye/todo-uas-api
+    newTag: 2.1.0
+  - name: ghcr.io/isthatyou-aye/todo-uas-web
+    newTag: 2.1.0
