@@ -1,0 +1,11 @@
+/* Halaman error (404 dan 502). */
+
+.error-page { max-width: 640px; margin: 0 auto; padding: 14vh 20px 60px; }
+.error-page p { font-size: 18px; color: var(--ink-2); max-width: 44ch; }
+.error-page p.big-number {
+  margin: 0 0 18px;
+  max-width: none;
+  font-size: clamp(96px, 16vw, 160px);
+  color: var(--ink);
+}
+.error-page .btn { margin-top: 12px; }

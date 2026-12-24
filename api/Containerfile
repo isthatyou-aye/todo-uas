@@ -3,7 +3,7 @@
 # Teknik small footprint: MULTI-STAGE BUILD + base image Alpine.
 #
 # Build (dari folder root proyek):
-#   docker build -f api/Containerfile -t ghcr.io/isthatyou-aye/todo-uas-api:2.1.0 ./api
+#   docker build -f api/Containerfile -t ghcr.io/isthatyou-aye/todo-uas-api:2.2.0 ./api
 # =============================================================
 
 # Versi Node.js dikunci ke LTS 24 (tidak memakai tag "latest"),
@@ -32,7 +32,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 # -------------------------------------------------------------
 FROM docker.io/library/node:${NODE_VERSION}-alpine AS runtime
 
-ARG APP_VERSION=2.1.0
+ARG APP_VERSION=2.2.0
 
 # Metadata standar OCI (terlihat di `docker inspect` dan di GHCR)
 LABEL org.opencontainers.image.title="todo-api" \

@@ -1,0 +1,211 @@
+/* Daftar tugas: baris, grup "Selesai", pesan kosong, dan kerangka saat memuat. */
+
+/* ---------- Baris tugas ---------- */
+/* Saat pindah daftar, isi lembar muncul dengan transisi halus */
+.sheet.is-entering .task-list,
+.sheet.is-entering #list-empty { animation: list-in 0.28s var(--ease); }
+.list-head.is-entering { animation: list-in 0.28s var(--ease); }
+@keyframes list-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+.task-list { list-style: none; margin: 0; padding: 0; }
+
+.task {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--gutter) minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: var(--row);
+  border-bottom: 1px solid var(--rule);
+  background: var(--sheet);
+  transition: background 0.15s;
+  outline: none;
+}
+.task:last-child { border-bottom: 0; }
+.task:hover { background: var(--sheet-2); }
+.task:focus-visible { box-shadow: inset 0 0 0 2px var(--pen); border-radius: 0; background: var(--sheet-2); }
+/* Strip warna prioritas di tepi kiri setiap tugas */
+.task::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: transparent;
+  transition: opacity 0.3s, background 0.2s;
+}
+.task.prio-high::before { background: var(--red); }
+.task.prio-medium::before { background: var(--amber); }
+.task.prio-low::before { background: var(--sky); }
+.task.is-done::before { opacity: 0.35; }
+.task.is-done .task-meta { opacity: 0.7; }
+
+.task-check-cell {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+}
+
+.task-body {
+  min-width: 0;
+  padding: 9px 12px 9px 18px;
+  cursor: pointer;
+}
+.task-title {
+  display: block;
+  font-size: 16.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+/* Tugas selesai: teks meredup dan "dicoret pena" dari kiri ke kanan */
+.task-title .ink {
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-size: 0% 1.5px;
+  background-position: 0 58%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 0.4s var(--ease), color 0.3s;
+}
+.task.is-done .task-title .ink { background-size: 100% 1.5px; }
+.task.is-done .task-title { color: var(--ink-3); }
+
+.task-title mark { background: var(--pen-soft); color: var(--pen); border-radius: 3px; padding: 0 1px; }
+
+.task-edit {
+  width: 100%;
+  border: 0;
+  border-bottom: 2px solid var(--pen);
+  background: transparent;
+  padding: 2px 0;
+  font-size: 16.5px;
+  outline: none;
+}
+
+.task-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+.task-meta:empty { display: none; }
+.meta-item { display: inline-flex; align-items: center; gap: 4px; }
+.meta-item .icon { width: 14px; height: 14px; }
+
+.task-actions {
+  display: flex;
+  gap: 2px;
+  padding-right: 10px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.task:hover .task-actions,
+.task:focus-within .task-actions { opacity: 1; }
+.task-actions .icon-btn { width: 34px; height: 34px; }
+.task-actions .icon-btn.is-danger:hover { color: var(--red); background: var(--red-soft); border-color: transparent; }
+
+.drag-handle {
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 16px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  color: var(--ink-3);
+  cursor: grab;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 2;
+}
+.drag-handle .icon { width: 14px; height: 14px; }
+.task:hover .drag-handle { opacity: 1; }
+.is-dragging { opacity: 0.4; }
+.drop-before { box-shadow: inset 0 3px 0 var(--pen); }
+.drop-after { box-shadow: inset 0 -3px 0 var(--pen); }
+
+/* Tugas baru muncul dengan "tinta menyerap" */
+.task.is-new { animation: ink-in 1.4s var(--ease); }
+@keyframes ink-in {
+  0%, 35% { background: var(--pen-soft); }
+  100% { background: var(--sheet); }
+}
+
+/* Grup "Selesai" */
+.done-group { margin-top: 22px; }
+.done-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  padding: 6px 4px;
+  margin-bottom: 8px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-2);
+}
+.done-toggle .icon { transition: transform 0.2s var(--ease); }
+.done-toggle[aria-expanded="false"] .icon { transform: rotate(-90deg); }
+
+@media (max-width: 560px) {
+  .task-actions { opacity: 1; padding-right: 4px; }
+  .task-actions .btn-edit { display: none; }
+  .drag-handle { display: none; }
+}
+
+/* ---------- Kondisi kosong dan memuat ---------- */
+.empty {
+  padding: 52px 24px 56px var(--gutter);
+  color: var(--ink-2);
+}
+.empty-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.empty-mark {
+  width: 44px;
+  height: 44px;
+  margin-bottom: 16px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: var(--pen-soft);
+  color: var(--pen);
+}
+.empty-mark .icon { width: 22px; height: 22px; }
+.empty p { margin: 0; max-width: 46ch; }
+.empty .btn { margin-top: 18px; }
+
+.skeleton-row {
+  height: var(--row);
+  border-bottom: 1px solid var(--rule);
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--gutter) + 18px);
+}
+.skeleton-row::before {
+  content: "";
+  width: 46%;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--sheet-2), var(--rule), var(--sheet-2));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s linear infinite;
+}
+.skeleton-row:nth-child(2)::before { width: 62%; }
+.skeleton-row:nth-child(3)::before { width: 38%; }
+@keyframes shimmer { to { background-position: -200% 0; } }

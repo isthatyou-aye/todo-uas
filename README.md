@@ -5,7 +5,7 @@ Proyek UAS mata kuliah Pengembangan dan Operasi, pengembangan dari proyek UTS. A
 | | |
 |---|---|
 | **Kelompok** | KDA: Kelvin Kurniawan (241112232), Devin Owen Sanusi (241111093), Anggara Adelee (241112271) |
-| **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.1.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.1.0` |
+| **Image** | `ghcr.io/isthatyou-aye/todo-uas-web:2.2.0` dan `ghcr.io/isthatyou-aye/todo-uas-api:2.2.0` |
 | **Teknologi** | Node.js 24, Express 5, MySQL 8.4 LTS, Nginx 1.30, Docker Compose, Kubernetes (Minikube), GitHub Actions, Prometheus 3.17, Grafana 12.4, ELK Stack 9.5 |
 
 Perbedaan utama dengan versi UTS: tugas yang tadinya disimpan di file `tasks.json` sekarang disimpan di MySQL. API tidak lagi menyimpan apa pun di memori atau disk, sehingga bisa dijalankan lebih dari satu sekaligus.
@@ -132,8 +132,8 @@ minikube start --driver=docker --kubernetes-version=v1.37.0 --cpus=4 --memory=6g
 
 ```powershell
 docker compose build
-minikube image load ghcr.io/isthatyou-aye/todo-uas-api:2.1.0
-minikube image load ghcr.io/isthatyou-aye/todo-uas-web:2.1.0
+minikube image load ghcr.io/isthatyou-aye/todo-uas-api:2.2.0
+minikube image load ghcr.io/isthatyou-aye/todo-uas-web:2.2.0
 ```
 
 **3. Membuat Secret dari `.env`, lalu menjalankan semua manifest:**
@@ -208,8 +208,8 @@ powershell -ExecutionPolicy Bypass -File scripts\cek-akses.ps1 -Detik 120
 ```
 
 ```powershell
-kubectl set image deployment/todo-api api=ghcr.io/isthatyou-aye/todo-uas-api:2.1.0 -n todo
-kubectl set image deployment/todo-web web=ghcr.io/isthatyou-aye/todo-uas-web:2.1.0 -n todo
+kubectl set image deployment/todo-api api=ghcr.io/isthatyou-aye/todo-uas-api:2.2.0 -n todo
+kubectl set image deployment/todo-web web=ghcr.io/isthatyou-aye/todo-uas-web:2.2.0 -n todo
 kubectl rollout status deployment/todo-api -n todo
 kubectl rollout history deployment/todo-api -n todo
 kubectl rollout undo deployment/todo-api deployment/todo-web -n todo      # kembali ke versi sebelumnya
@@ -243,7 +243,7 @@ Setiap push ke `main` yang mengubah aplikasi menjalankan `.github/workflows/ci-c
 | Tahap | Dijalankan di | Isi |
 |---|---|---|
 | **Test** | Server GitHub | 27 tes otomatis dengan MySQL sungguhan, dan pemeriksaan manifest |
-| **Build, tag, push** | Server GitHub | Image api dan web di-push ke GHCR dengan tag versi + commit, misalnya `2.1.0-1a2b3c4` |
+| **Build, tag, push** | Server GitHub | Image api dan web di-push ke GHCR dengan tag versi + commit, misalnya `2.2.0-1a2b3c4` |
 | **Deploy, verify** | Self-hosted runner di laptop | `scripts/deploy.ps1`: `kubectl apply`, menunggu rolling update, lalu memastikan versi baru menjawab dan database terhubung |
 
 Tahap berikutnya hanya berjalan kalau tahap sebelumnya berhasil. Kalau versi baru gagal siap, `deploy.ps1` mengembalikan versi sebelumnya dan pipeline ditandai gagal.
@@ -427,6 +427,35 @@ Tes menolak berjalan kalau nama databasenya tidak berakhiran `_test`, supaya dat
 ├── scripts/              backup.ps1, restore.ps1, k8s-secret.ps1, cek-akses.ps1, deploy.ps1, cek-rahasia.ps1
 └── docs/                 contoh data
 ```
+
+### Struktur frontend
+
+Frontend memakai modul JavaScript bawaan browser, tanpa framework dan tanpa proses build. Setiap file punya satu tugas, dan baris `import` di atasnya menunjukkan semua yang dipakainya.
+
+```
+web/public/
+├── js/
+│   ├── tasks.js          awal halaman Tugas: merangkai modul di folder tasks/
+│   ├── summary.js        halaman Ringkasan
+│   ├── theme-init.js     memasang tema sebelum halaman digambar
+│   ├── shared/           dipakai semua halaman: request API, tanggal, ikon, toast, tema
+│   └── tasks/            satu file per bagian halaman Tugas
+│       └── drawer/       panel detail tugas
+└── css/                  satu file per bagian halaman
+```
+
+| Ingin mengubah | Buka file |
+|---|---|
+| Arti `#tag`, `!prioritas`, `@tanggal` | `js/tasks/quick-add.js` |
+| Tugas mana yang terlihat dan urutannya | `js/tasks/filter.js` |
+| Request simpan, hapus, dan urutkan | `js/tasks/task-actions.js` |
+| Tampilan satu baris tugas | `js/tasks/task-row.js`, `css/task-list.css` |
+| Pintasan keyboard | `js/tasks/shortcuts.js`, `js/tasks/list-events.js` |
+| Seret dan lepas | `js/tasks/drag-drop.js` |
+| Panel detail | `js/tasks/drawer/`, `css/drawer.css` |
+| Warna dan font | `css/base.css` |
+
+Alurnya selalu sama: pengguna melakukan sesuatu, `state` diubah, lalu `render()` menggambar ulang setiap bagian halaman dari `state` yang terbaru.
 
 ---
 

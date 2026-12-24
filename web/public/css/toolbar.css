@@ -1,0 +1,125 @@
+/* Di atas daftar tugas: tambah cepat, pencarian, filter, dan menu aksi. */
+
+/* ---------- Tambah cepat ---------- */
+.composer {
+  position: relative;
+  background: var(--sheet);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--rule-strong);
+  border-radius: 14px;
+  padding: 6px 6px 6px 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.composer:focus-within { border-color: var(--pen); box-shadow: var(--focus); }
+.composer-plus { color: var(--pen); flex-shrink: 0; }
+.composer input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 10px 0;
+  font-size: 17px;
+  outline: none;
+}
+.composer input::placeholder { color: var(--ink-3); }
+
+.composer-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  min-height: 28px;
+  margin: 10px 2px 0;
+  font-size: 13.5px;
+  color: var(--ink-3);
+}
+.composer-help code {
+  font-family: var(--font-body);
+  font-weight: 700;
+  color: var(--ink-2);
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0 6px;
+}
+.preview-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 560px) {
+  .composer-help .hint-desktop { display: none; }
+}
+
+/* ---------- Pencarian dan filter ---------- */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 22px 0 12px;
+}
+.search {
+  position: relative;
+  flex: 1 1 220px;
+  display: flex;
+  align-items: center;
+}
+.search .icon { position: absolute; left: 12px; color: var(--ink-3); pointer-events: none; }
+.search input {
+  width: 100%;
+  border: 1px solid var(--rule-strong);
+  background: var(--sheet);
+  border-radius: 10px;
+  padding: 9px 36px 9px 38px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.search input:focus { border-color: var(--pen); box-shadow: var(--focus); }
+.search kbd { position: absolute; right: 10px; pointer-events: none; }
+.search input:focus + kbd,
+.search input:not(:placeholder-shown) + kbd { display: none; }
+
+@media (max-width: 560px) {
+  .search kbd { display: none; }
+  .toolbar { gap: 8px; }
+  .search { flex-basis: 100%; }
+  .toolbar .select { flex: 1 1 0; min-width: 0; padding-right: 26px; font-size: 14px; }
+}
+
+/* ---------- Menu "Aksi lainnya" ---------- */
+.menu-wrap { position: relative; }
+.menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 20;
+  min-width: 250px;
+  padding: 6px;
+  background: var(--sheet);
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lift);
+  transform-origin: top right;
+  animation: pop-in 0.14s var(--ease);
+}
+.menu[hidden] { display: none; }
+.menu button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.menu button:hover,
+.menu button:focus-visible { background: var(--sheet-2); box-shadow: none; }
+.menu button .icon { color: var(--ink-3); }
+.menu button.is-danger { color: var(--red); }
+.menu button.is-danger .icon { color: var(--red); }
+.menu hr { border: 0; border-top: 1px solid var(--rule); margin: 6px 4px; }

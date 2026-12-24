@@ -1,7 +1,7 @@
 # =============================================================
 # deploy.ps1 - memasang versi image tertentu ke cluster lalu memverifikasinya
 #
-#   powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Tag 2.1.0
+#   powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1 -Tag 2.2.0
 #
 # Dipanggil oleh pipeline CI/CD, dan bisa juga dijalankan manual.
 # Kalau versi baru gagal siap, Deployment dikembalikan ke versi sebelumnya.

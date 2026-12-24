@@ -1,0 +1,212 @@
+/* Dasar semua halaman: font, warna, dan gaya bawaan elemen HTML.
+   Tema: buku catatan kuliah. Kertas dot grid, tinta biru, strip warna prioritas.
+   Tanpa framework dan tanpa CDN: semua aset disajikan container web. */
+
+/* ---------- Font (self-hosted, lisensi OFL) ---------- */
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("/fonts/bricolage-grotesque.woff2") format("woff2-variations");
+  font-weight: 200 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/atkinson-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Atkinson Hyperlegible Next";
+  src: url("/fonts/atkinson-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+/* ---------- Token warna ---------- */
+:root {
+  --paper: #f3f5fa;
+  --sheet: #ffffff;
+  --sheet-2: #f6f7fb;
+  --hover: rgba(19, 26, 51, 0.045);
+  --rule: #e7eaf2;
+  --rule-strong: #d3d9e6;
+  --dot: rgba(19, 26, 51, 0.09);
+  --ink: #131a33;
+  --ink-2: #4a5270;
+  --ink-3: #868da5;
+  --pen: #3045e3;
+  --pen-hover: #2335c4;
+  --pen-ink: #ffffff;
+  --pen-soft: #eceffe;
+  --shadow-card: 0 1px 2px rgba(19, 26, 51, 0.05), 0 8px 24px -14px rgba(19, 26, 51, 0.18);
+  --shadow-pill: 0 1px 2px rgba(19, 26, 51, 0.06), 0 4px 12px -6px rgba(19, 26, 51, 0.16);
+  --hl: #eeff5c;
+  --hl-soft: #f8ffc2;
+  --mark-bg: #1a2240;
+  --mark-fg: #eeff5c;
+  --red: #d1293d;
+  --red-soft: #fdecee;
+  --amber: #b26b00;
+  --amber-soft: #fff3dc;
+  --sky: #1c74d1;
+  --sky-soft: #e5f1fd;
+  --shadow-lift: 0 12px 32px -12px rgba(19, 26, 51, 0.28);
+  --shadow-panel: -24px 0 60px -30px rgba(19, 26, 51, 0.4);
+  --focus: 0 0 0 3px rgba(48, 69, 227, 0.3);
+
+  --font-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Atkinson Hyperlegible Next", "Segoe UI", system-ui, sans-serif;
+
+  --row: 56px;
+  --gutter: 58px;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  color-scheme: light;
+}
+
+/* Mode gelap: "buku catatan malam". Ikut sistem, atau dipaksa lewat tombol tema */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0c1120;
+    --sheet: #131a2e;
+    --sheet-2: #182039;
+    --hover: rgba(231, 235, 246, 0.05);
+    --rule: #232c47;
+    --rule-strong: #2e3858;
+    --dot: rgba(231, 235, 246, 0.07);
+    --shadow-card: none;
+    --shadow-pill: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --ink: #e7ebf6;
+    --ink-2: #b3bad0;
+    --ink-3: #7f88a5;
+    --pen: #8099ff;
+    --pen-hover: #9aaeff;
+    --pen-ink: #0c1120;
+    --pen-soft: #1f2a52;
+    --hl: rgba(214, 245, 60, 0.42);
+    --hl-soft: rgba(214, 245, 60, 0.14);
+    --mark-bg: #d8f24a;
+    --mark-fg: #0c1120;
+    --red: #ff7d88;
+    --red-soft: #3a1e27;
+    --amber: #f3b544;
+    --amber-soft: #352a14;
+    --sky: #76b9ff;
+    --sky-soft: #172c47;
+    --shadow-lift: 0 14px 34px -14px rgba(0, 0, 0, 0.7);
+    --shadow-panel: -24px 0 60px -30px rgba(0, 0, 0, 0.8);
+    --focus: 0 0 0 3px rgba(128, 153, 255, 0.45);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0c1120;
+  --sheet: #131a2e;
+  --sheet-2: #182039;
+  --hover: rgba(231, 235, 246, 0.05);
+  --rule: #232c47;
+  --rule-strong: #2e3858;
+  --dot: rgba(231, 235, 246, 0.07);
+  --shadow-card: none;
+  --shadow-pill: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --ink: #e7ebf6;
+  --ink-2: #b3bad0;
+  --ink-3: #7f88a5;
+  --pen: #8099ff;
+  --pen-hover: #9aaeff;
+  --pen-ink: #0c1120;
+  --pen-soft: #1f2a52;
+  --hl: rgba(214, 245, 60, 0.42);
+  --hl-soft: rgba(214, 245, 60, 0.14);
+  --mark-bg: #d8f24a;
+  --mark-fg: #0c1120;
+  --red: #ff7d88;
+  --red-soft: #3a1e27;
+  --amber: #f3b544;
+  --amber-soft: #352a14;
+  --sky: #76b9ff;
+  --sky-soft: #172c47;
+  --shadow-lift: 0 14px 34px -14px rgba(0, 0, 0, 0.7);
+  --shadow-panel: -24px 0 60px -30px rgba(0, 0, 0, 0.8);
+  --focus: 0 0 0 3px rgba(128, 153, 255, 0.45);
+  color-scheme: dark;
+}
+
+@media (max-width: 560px) {
+  :root { --gutter: 44px; }
+}
+
+/* ---------- Dasar ---------- */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--paper);
+  /* titik-titik halus seperti kertas dot grid */
+  background-image: radial-gradient(var(--dot) 1px, transparent 1.3px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea { font: inherit; color: inherit; }
+
+button { cursor: pointer; }
+
+:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: 6px;
+}
+/* Field teks punya gaya fokus sendiri (border biru), jadi cincin global dimatikan */
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible { box-shadow: none; border-radius: revert; }
+input.check:focus-visible { box-shadow: var(--focus); border-radius: 6px; }
+
+::selection { background: var(--pen-soft); color: var(--ink); }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--rule-strong);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--sheet);
+  font-family: var(--font-body);
+  font-size: 12px;
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.icon { width: 18px; height: 18px; flex-shrink: 0; }
+
+/* Hormati pengguna yang mengurangi animasi */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

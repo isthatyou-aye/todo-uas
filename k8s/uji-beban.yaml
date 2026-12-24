@@ -79,7 +79,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: beban
-          image: ghcr.io/isthatyou-aye/todo-uas-api:2.1.0
+          image: ghcr.io/isthatyou-aye/todo-uas-api:2.2.0
           imagePullPolicy: IfNotPresent
           command: [node, /skrip/beban.js]
           env:

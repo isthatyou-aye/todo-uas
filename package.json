@@ -1,6 +1,6 @@
 {
   "name": "todo-workspace",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "description": "Workspace pengembangan aplikasi To-Do List. Untuk container, lihat README.md.",
   "scripts": {

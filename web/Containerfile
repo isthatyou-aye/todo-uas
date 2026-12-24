@@ -2,7 +2,7 @@
 # Containerfile - service "web" (Nginx: frontend + reverse proxy)
 #
 # Build (dari folder root proyek):
-#   docker build -f web/Containerfile -t ghcr.io/isthatyou-aye/todo-uas-web:2.1.0 ./web
+#   docker build -f web/Containerfile -t ghcr.io/isthatyou-aye/todo-uas-web:2.2.0 ./web
 #
 # Kenapa single-stage? Frontend ini berupa file statis (HTML/CSS/JS)
 # tanpa proses build (tidak ada npm run build), jadi tidak ada
@@ -15,7 +15,7 @@
 # 1.30 = rilis stable; alpine-slim = varian paling kecil.
 FROM docker.io/nginxinc/nginx-unprivileged:1.30-alpine-slim
 
-ARG APP_VERSION=2.1.0
+ARG APP_VERSION=2.2.0
 
 LABEL org.opencontainers.image.title="todo-web" \
       org.opencontainers.image.description="Frontend + reverse proxy Nginx aplikasi To-Do List" \
